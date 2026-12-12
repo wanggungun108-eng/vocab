@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2563eb">
+<title>单词本</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --text:#1a1a1a; --muted:#6b7280;
+  --border:#e5e7eb; --accent:#2563eb; --accent-text:#fff;
+  --danger:#dc2626; --ok:#16a34a; --warn:#d97706; --soft:#eef2ff;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --card:#1a1d23; --text:#e8eaed; --muted:#9aa0a6;
+    --border:#2a2e36; --accent:#3b82f6; --accent-text:#fff;
+    --danger:#f87171; --ok:#4ade80; --warn:#fbbf24; --soft:#1e2533;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--text); font-size:16px; line-height:1.5;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+  min-height:100vh;
+}
+header{
+  position:sticky; top:0; z-index:20; background:var(--bg);
+  padding:12px 16px 8px; display:flex; align-items:center; justify-content:space-between;
+}
+header h1{font-size:20px; margin:0; font-weight:700}
+.icon-btn{
+  background:transparent; border:none; color:var(--text); font-size:20px;
+  padding:8px; border-radius:10px; cursor:pointer;
+}
+.icon-btn:active{background:var(--border)}
+main{padding:0 16px}
+section[data-tab]{display:none; animation:fade .15s ease}
+section[data-tab].active{display:block}
+@keyframes fade{from{opacity:.6}to{opacity:1}}
+
+.field{margin-bottom:12px}
+label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+input[type=text],input[type=password],input[type=number],input[type=date],select{
+  width:100%; padding:12px 14px; font-size:16px; border-radius:12px;
+  border:1px solid var(--border); background:var(--card); color:var(--text);
+  outline:none; -webkit-appearance:none; appearance:none;
+}
+select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/></svg>"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px;}
+input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+button.primary{
+  width:100%; padding:14px; font-size:16px; font-weight:600; border:none;
+  border-radius:12px; background:var(--accent); color:var(--accent-text); cursor:pointer;
+}
+button.primary:disabled{opacity:.55}
+button.primary:active{transform:scale(.99)}
+button.secondary{
+  width:100%; padding:12px; font-size:15px; font-weight:500; border:1px solid var(--border);
+  border-radius:12px; background:var(--card); color:var(--text); cursor:pointer; margin-top:8px;
+}
+.msg{margin-top:12px; padding:12px 14px; border-radius:12px; font-size:14px; word-break:break-word; white-space:pre-wrap}
+.msg.ok{background:rgba(22,163,74,.12); color:var(--ok)}
+.msg.err{background:rgba(220,38,38,.12); color:var(--danger)}
+.msg.warn{background:rgba(217,119,6,.12); color:var(--warn)}
+.msg:empty{display:none}
+
+.segmented{display:flex; background:var(--border); border-radius:12px; padding:3px; margin-bottom:12px}
+.segmented button{
+  flex:1; padding:8px 0; font-size:14px; border:none; background:transparent;
+  color:var(--muted); border-radius:10px; cursor:pointer; font-weight:500;
+}
+.segmented button.active{background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+.group{margin-bottom:16px; background:var(--card); border-radius:14px; overflow:hidden; border:1px solid var(--border)}
+.group-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 14px; cursor:pointer; user-select:none;
+}
+.group-head .g-title{font-weight:600; font-size:15px}
+.group-head .g-count{font-size:13px; color:var(--muted)}
+.group-body{display:none; border-top:1px solid var(--border)}
+.group.open .group-body{display:block}
+.word-item{
+  display:flex; align-items:flex-start; gap:10px;
+  padding:10px 14px; border-bottom:1px solid var(--border); font-size:15px;
+}
+.word-item:last-child{border-bottom:none}
+.word-item .w-main{flex:1; min-width:0}
+.word-item .w-word{font-weight:600}
+.word-item .w-phon{color:var(--muted); font-size:13px; margin-left:6px}
+.word-item .w-pos{color:var(--accent); font-size:13px; margin-left:6px}
+.word-item .w-source{color:var(--muted); font-size:12px; margin-left:6px; font-style:italic}
+.word-item .w-mean{display:block; color:var(--text); font-size:14px; margin-top:2px; word-break:break-word}
+.del-btn{
+  flex-shrink:0; width:34px; height:34px; border-radius:8px; border:1px solid var(--border);
+  background:transparent; color:var(--danger); font-size:16px; line-height:1;
+  cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;
+  touch-action:manipulation;
+}
+.del-btn:active{background:rgba(220,38,38,.12)}
+.empty{text-align:center; color:var(--muted); padding:40px 16px; font-size:14px}
+
+.exam-word{font-size:34px; font-weight:700; text-align:center; margin:20px 0 4px; word-break:break-word}
+.exam-phonetic{text-align:center; color:var(--muted); font-size:15px; margin-bottom:20px}
+.exam-progress{text-align:center; color:var(--muted); font-size:13px; margin-bottom:8px}
+.option-btn{
+  width:100%; padding:14px; margin-bottom:10px; font-size:15px; text-align:left;
+  border:1px solid var(--border); border-radius:12px; background:var(--card);
+  color:var(--text); cursor:pointer; line-height:1.4; word-break:break-word;
+}
+.option-btn:disabled{opacity:.75}
+.option-btn.correct{border-color:var(--ok); background:rgba(22,163,74,.12); color:var(--ok)}
+.option-btn.wrong{border-color:var(--danger); background:rgba(220,38,38,.12); color:var(--danger)}
+#examFeedback{margin-top:8px}
+#examFeedback .ok{color:var(--ok); font-weight:600; margin-bottom:10px}
+#examFeedback .err{color:var(--danger); font-weight:600; margin-bottom:10px}
+.exam-end{text-align:center; padding:30px 0}
+.exam-end h3{font-size:22px; margin:0 0 12px}
+.exam-end p{font-size:17px; color:var(--text); margin:0 0 24px}
+
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  display:flex; background:var(--card); border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar button{
+  flex:1; border:none; background:transparent; padding:10px 0 8px;
+  font-size:12px; color:var(--muted); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:3px; font-weight:500;
+}
+.tabbar button .ico{font-size:20px; line-height:1}
+.tabbar button.active{color:var(--accent)}
+
+.overlay{
+  position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.45);
+  display:flex; align-items:flex-end; justify-content:center;
+}
+.overlay[hidden]{display:none}
+.modal{
+  width:100%; max-width:520px; background:var(--card);
+  border-radius:18px 18px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+  max-height:88vh; overflow-y:auto;
+}
+.modal h3{margin:0 0 16px; font-size:18px}
+.modal .hint{font-size:12px; color:var(--muted); margin-top:4px; line-height:1.45}
+.modal .row{display:flex; gap:10px}
+.modal .row > *{flex:1}
+.confirm-text{font-size:15px; line-height:1.6; white-space:pre-wrap; margin:0 0 20px; word-break:break-word}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>单词本</h1>
+  <button class="icon-btn" id="openSettings" aria-label="设置">⚙️</button>
+</header>
+
+<main>
+  <section data-tab="add" class="active">
+    <div class="field">
+      <label>输入一个英文单词（将生成该词及其派生词）</label>
+      <input type="text" id="wordInput" placeholder="例如: act"
+             autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    </div>
+    <button class="primary" id="addBtn">生成并入库</button>
+    <div class="msg" id="addMsg"></div>
+    <p class="hint" style="font-size:13px;color:var(--muted);margin-top:16px;line-height:1.6">
+      先生成该词及其派生词（有独立新词义的变化，如 act → action / actor / active），<br>
+      再逐个查重后入库。原词及其派生词已全部存在时不会消耗 token。<br>
+      首次使用请点右上角 ⚙️ 填写 API Key。
+    </p>
+  </section>
+
+  <section data-tab="list">
+    <div class="segmented" id="periodSeg">
+      <button data-period="day" class="active">天</button>
+      <button data-period="week">周</button>
+      <button data-period="month">月</button>
+      <button data-period="year">年</button>
+    </div>
+    <div class="field">
+      <input type="text" id="searchInput" placeholder="搜索单词或释义"
+             autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <div id="wordList"><div class="empty">加载中…</div></div>
+  </section>
+
+  <section data-tab="exam">
+    <div id="examSetup">
+      <div class="field">
+        <label>考试范围</label>
+        <select id="scopeSelect">
+          <option value="all">全部词库</option>
+          <option value="range">指定日期范围</option>
+          <option value="bucket">指定某个分组</option>
+          <option value="random">随机 N 题</option>
+        </select>
+      </div>
+
+      <div id="rangeFields" hidden>
+        <div class="field">
+          <label>开始日期</label>
+          <input type="date" id="startDate">
+        </div>
+        <div class="field">
+          <label>结束日期</label>
+          <input type="date" id="endDate">
+        </div>
+      </div>
+
+      <div id="bucketFields" hidden>
+        <div class="field">
+          <label>周期</label>
+          <select id="bucketPeriod">
+            <option value="day">按天</option>
+            <option value="week">按周</option>
+            <option value="month">按月</option>
+            <option value="year">按年</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>分组</label>
+          <select id="bucketKeySelect"></select>
+        </div>
+      </div>
+
+      <div id="randomFields" hidden>
+        <div class="field">
+          <label>题目数量</label>
+          <input type="number" id="randomN" value="20" min="1" step="1">
+        </div>
+      </div>
+
+      <button class="primary" id="startExamBtn" style="margin-top:8px">开始考试</button>
+    </div>
+
+    <div id="examArea" hidden></div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="add" class="active"><span class="ico">➕</span>添加</button>
+  <button data-tab="list"><span class="ico">📚</span>词库</button>
+  <button data-tab="exam"><span class="ico">📝</span>考试</button>
+</nav>
+
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="modal">
+    <h3>设置</h3>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-..." autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="hint" id="apiKeyHint"></div>
+    </div>
+    <div class="field">
+      <label>API Base URL</label>
+      <input type="text" id="baseUrlInput" placeholder="https://api.deepseek.com" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="hint">浏览器直连可能被 CORS 拦截。若请求失败，请填代理地址。</div>
+    </div>
+    <div class="field">
+      <label>模型名</label>
+      <input type="text" id="modelInput" placeholder="deepseek-chat" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <button class="primary" id="saveSettingsBtn">保存</button>
+
+    <h3 style="margin-top:24px">数据备份</h3>
+    <button class="secondary" id="exportBtn">导出词库为 JSON</button>
+    <button class="secondary" id="importBtn">从 JSON 导入并合并</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <div class="hint" style="margin-top:10px">iOS 可能清理站点数据，请定期导出备份。</div>
+
+    <button class="secondary" id="closeSettingsBtn" style="margin-top:16px">关闭</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ============ 工具 ============ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const pad = n => String(n).padStart(2, '0');
+function escapeHtml(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function localDateStr(isoStr){
+  const d = new Date(isoStr);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function isoWeekKey(isoStr){
+  const d = new Date(isoStr);
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+  return `${date.getUTCFullYear()}-W${pad(weekNo)}`;
+}
+function groupKey(isoStr, period){
+  const d = new Date(isoStr);
+  if (period === 'day')   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  if (period === 'month') return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+  if (period === 'year')  return String(d.getFullYear());
+  return isoWeekKey(isoStr);
+}
+function formatMeaning(pos, meaning){
+  pos = String(pos || '').trim();
+  meaning = String(meaning || '').trim();
+  if (!pos) return meaning;
+  const sep = /[.。]$/.test(pos) ? ' ' : '. ';
+  return pos + sep + meaning;
+}
+
+/* ============ 自定义确认框（替代 confirm，兼容 iOS 主屏幕模式） ============ */
+function showConfirm(message, onOk){
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = `
+    <div class="modal">
+      <h3>确认删除</h3>
+      <p class="confirm-text"></p>
+      <button class="primary" id="cfmOk" style="background:var(--danger)">删除</button>
+      <button class="secondary" id="cfmCancel">取消</button>
+    </div>
+  `;
+  ov.querySelector('.confirm-text').textContent = message;
+  document.body.appendChild(ov);
+  ov.querySelector('#cfmOk').onclick = () => { ov.remove(); onOk(); };
+  ov.querySelector('#cfmCancel').onclick = () => ov.remove();
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+}
+
+/* ============ IndexedDB ============ */
+const DB_NAME = 'vocab_db', DB_VERSION = 1, STORE = 'words';
+let _dbPromise = null;
+function openDB(){
+  if (_dbPromise) return _dbPromise;
+  _dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE)){
+        const store = db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+        store.createIndex('by_word', 'word', { unique: true });
+        store.createIndex('by_created', 'created_at');
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+  return _dbPromise;
+}
+async function dbGetAll(){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbAdd(record){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).add(record);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbDeleteMany(ids){
+  if (!ids.length) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    ids.forEach(id => store.delete(id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ============ 设置 ============ */
+const SETTINGS_KEY = 'vocab_settings';
+function getSettings(){
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { return {}; }
+}
+function saveSettings(s){
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+
+/* ============ DeepSeek 调用 ============ */
+const SYS_FULL =
+  '只输出JSON，不解释。格式：{"word":"原词","phonetic":"/音标/","pos":"词性","meaning":"中文释义","derivatives":[{"word":"派生词","phonetic":"/音标/","pos":"词性","meaning":"中文释义"}]}。derivatives 为该词的常见派生词（有独立新词义的构词变化，如 act→action/actor/active，通常 2-6 个；不含过去式、复数、比较级、现在分词等屈折变化；没有则空数组）。无音标或词性留空字符串。';
+
+const SYS_DERIV_ONLY =
+  '只输出JSON，不解释。格式：{"derivatives":[{"word":"派生词","phonetic":"/音标/","pos":"词性","meaning":"中文释义"}]}。derivatives 为该词的常见派生词（有独立新词义的构词变化，如 act→action/actor/active，通常 2-6 个；不含过去式、复数、比较级、现在分词等屈折变化；没有则空数组）。无音标或词性留空字符串。';
+
+async function callDeepSeek(inputWord, originExists){
+  const s = getSettings();
+  if (!s.apiKey) throw new Error('请先在右上角 ⚙️ 设置中填写 API Key');
+  const base = (s.baseUrl || 'https://api.deepseek.com').replace(/\/+$/, '');
+  const url = base + '/chat/completions';
+  const systemPrompt = originExists ? SYS_DERIV_ONLY : SYS_FULL;
+
+  const body = {
+    model: s.model || 'deepseek-chat',
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user',   content: inputWord }
+    ],
+    response_format: { type: 'json_object' },
+    max_tokens: originExists ? 600 : 900,
+    temperature: 0,
+    stream: false
+  };
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + s.apiKey
+      },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('请求超时（45 秒）');
+    throw new Error('网络请求失败：可能是 CORS 被拦截或网络不通。请在设置中填写代理 Base URL 后重试。');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok){
+    let detail = '';
+    try { detail = (await res.text()).slice(0, 300); } catch {}
+    if (res.status === 401) throw new Error('API Key 无效或已过期（401）。' + detail);
+    if (res.status === 429) throw new Error('请求过于频繁或额度不足（429）。' + detail);
+    throw new Error(`API 返回 ${res.status}：${detail}`);
+  }
+
+  const data = await res.json();
+  const content = data && data.choices && data.choices[0] && data.choices[0].message
+    ? data.choices[0].message.content : '';
+  if (!content || !content.trim()) throw new Error('AI 返回内容为空，请重试');
+
+  let obj;
+  try { obj = JSON.parse(content); }
+  catch { throw new Error('AI 返回非 JSON：' + content.slice(0, 120)); }
+
+  const inputLower = inputWord.toLowerCase();
+
+  let origin = null;
+  if (!originExists){
+    const word = String(obj.word || inputWord).trim();
+    const meaning = String(obj.meaning || '');
+    if (!meaning) throw new Error('AI 未返回原词释义，请重试');
+    origin = {
+      word,
+      phonetic: String(obj.phonetic || ''),
+      pos: String(obj.pos || ''),
+      meaning
+    };
+  }
+
+  const rawList = Array.isArray(obj.derivatives) ? obj.derivatives : [];
+  const seen = new Set();
+  const derivatives = [];
+  for (const d of rawList){
+    if (!d || !d.word) continue;
+    const w = String(d.word).trim();
+    const key = w.toLowerCase();
+    if (!w || key === inputLower) continue;
+    if (origin && key === origin.word.toLowerCase()) continue;
+    if (seen.has(key)) continue;
+    const meaning = String(d.meaning || '');
+    if (!meaning) continue;
+    seen.add(key);
+    derivatives.push({
+      word: w,
+      phonetic: String(d.phonetic || ''),
+      pos: String(d.pos || ''),
+      meaning
+    });
+  }
+
+  return { origin, derivatives };
+}
+
+/* ============ Tab 切换 ============ */
+function switchTab(name){
+  $$('section[data-tab]').forEach(sec => sec.classList.toggle('active', sec.dataset.tab === name));
+  $$('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  if (name === 'list') refreshList();
+  if (name === 'exam') refreshBuckets();
+}
+$$('.tabbar button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+/* ============ 添加单词 ============ */
+const wordInput = $('#wordInput');
+const addBtn = $('#addBtn');
+const addMsg = $('#addMsg');
+
+function showMsg(text, type){
+  addMsg.className = 'msg ' + (type || '');
+  addMsg.textContent = text;
+}
+
+addBtn.onclick = async () => {
+  const input = wordInput.value.trim();
+  if (!input){ showMsg('请输入单词', 'err'); return; }
+
+  addBtn.disabled = true;
+  addBtn.textContent = '处理中…';
+  showMsg('', '');
+
+  try {
+    const all = await dbGetAll();
+    const wordMap = new Map();
+    for (const w of all) wordMap.set(w.word.toLowerCase(), w);
+
+    const existingOrigin = wordMap.get(input.toLowerCase()) || null;
+    const originWord = existingOrigin ? existingOrigin.word : input;
+    const originKey = originWord.toLowerCase();
+    const hasDerivatives = all.some(w =>
+      w.source_word && w.source_word.toLowerCase() === originKey
+    );
+
+    if (existingOrigin && hasDerivatives){
+      showMsg(`「${originWord}」及其派生词已入库，未消耗 token。`, 'warn');
+      return;
+    }
+
+    const result = await callDeepSeek(input, !!existingOrigin);
+
+    const now = new Date().toISOString();
+    let added = 0, skipped = 0;
+    const addedWords = [];
+
+    if (result.origin){
+      const key = result.origin.word.toLowerCase();
+      if (wordMap.has(key)){
+        skipped++;
+      } else {
+        await dbAdd({
+          word: result.origin.word,
+          phonetic: result.origin.phonetic,
+          pos: result.origin.pos,
+          meaning: result.origin.meaning,
+          source_word: null,
+          created_at: now
+        });
+        wordMap.set(key, { word: result.origin.word });
+        added++;
+        addedWords.push(result.origin.word + '（原词）');
+      }
+    }
+
+    for (const d of result.derivatives){
+      const key = d.word.toLowerCase();
+      if (wordMap.has(key)){ skipped++; continue; }
+      await dbAdd({
+        word: d.word,
+        phonetic: d.phonetic,
+        pos: d.pos,
+        meaning: d.meaning,
+        source_word: originWord,
+        created_at: now
+      });
+      wordMap.set(key, { word: d.word });
+      added++;
+      addedWords.push(d.word);
+    }
+
+    if (added === 0){
+      showMsg(`没有新词入库（${skipped} 个已存在）。`, 'warn');
+    } else {
+      let msg = `已入库 ${added} 个`;
+      if (skipped) msg += `，跳过 ${skipped} 个已存在的`;
+      msg += `\n新增：${addedWords.join('、')}`;
+      showMsg(msg, 'ok');
+    }
+    wordInput.value = '';
+    refreshList();
+  } catch (e){
+    showMsg(e.message || String(e), 'err');
+  } finally {
+    addBtn.disabled = false;
+    addBtn.textContent = '生成并入库';
+  }
+};
+
+wordInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') addBtn.click();
+});
+
+/* ============ 删除逻辑 ============ */
+async function requestDelete(id){
+  const all = await dbGetAll();
+  const target = all.find(w => w.id === id);
+  if (!target) return;
+
+  const children = all.filter(w =>
+    w.source_word && w.source_word.toLowerCase() === target.word.toLowerCase()
+  );
+
+  let msg = `确定删除「${target.word}」？`;
+  if (children.length){
+    msg += `\n\n该词名下有 ${children.length} 个派生词，将一并删除：\n`
+         + children.map(c => c.word).join('、');
+  }
+
+  showConfirm(msg, async () => {
+    try {
+      await dbDeleteMany([id, ...children.map(c => c.id)]);
+      refreshList();
+      showMsg(`已删除「${target.word}」${children.length ? `及其 ${children.length} 个派生词` : ''}`, 'ok');
+    } catch (e){
+      showMsg('删除失败：' + (e.message || e), 'err');
+    }
+  });
+}
+
+/* ============ 词库浏览 ============ */
+let currentPeriod = 'day';
+const periodSeg = $('#periodSeg');
+periodSeg.querySelectorAll('button').forEach(b => {
+  b.onclick = () => {
+    periodSeg.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    currentPeriod = b.dataset.period;
+    refreshList();
+  };
+});
+
+const searchInput = $('#searchInput');
+searchInput.addEventListener('input', () => refreshList());
+
+const listEl = $('#wordList');
+
+/* 事件委托：只绑一次，innerHTML 重绘不影响 */
+listEl.addEventListener('click', e => {
+  const btn = e.target.closest('.del-btn');
+  if (!btn) return;
+  e.stopPropagation();
+  const id = Number(btn.dataset.id);
+  if (Number.isFinite(id)) requestDelete(id);
+});
+
+async function refreshList(){
+  let all;
+  try { all = await dbGetAll(); }
+  catch (e){ listEl.innerHTML = `<div class="empty">读取数据库失败：${escapeHtml(e.message)}</div>`; return; }
+
+  const q = searchInput.value.trim().toLowerCase();
+  if (q){
+    all = all.filter(w =>
+      w.word.toLowerCase().includes(q) ||
+      (w.meaning || '').toLowerCase().includes(q) ||
+      (w.source_word || '').toLowerCase().includes(q)
+    );
+  }
+
+  if (all.length === 0){
+    listEl.innerHTML = `<div class="empty">${q ? '没有匹配的单词' : '词库还是空的，去「添加」页加入第一个单词吧'}</div>`;
+    return;
+  }
+
+  const groups = {};
+  for (const w of all){
+    const k = groupKey(w.created_at, currentPeriod);
+    (groups[k] = groups[k] || []).push(w);
+  }
+  const keys = Object.keys(groups).sort().reverse();
+
+  let html = '';
+  for (const k of keys){
+    const items = groups[k].slice().sort((a,b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    html += `<div class="group">`;
+    html += `<div class="group-head" data-toggle="1">`;
+    html += `<span class="g-title">${escapeHtml(k)}</span>`;
+    html += `<span class="g-count">${items.length} 个</span>`;
+    html += `</div><div class="group-body">`;
+    for (const w of items){
+      html += `<div class="word-item">`;
+      html += `<div class="w-main">`;
+      html += `<span class="w-word">${escapeHtml(w.word)}</span>`;
+      if (w.phonetic) html += `<span class="w-phon">${escapeHtml(w.phonetic)}</span>`;
+      if (w.pos)      html += `<span class="w-pos">${escapeHtml(w.pos)}</span>`;
+      if (w.source_word) html += `<span class="w-source">← ${escapeHtml(w.source_word)}</span>`;
+      html += `<span class="w-mean">${escapeHtml(w.meaning)}</span>`;
+      html += `</div>`;
+      html += `<button class="del-btn" type="button" data-id="${w.id}" title="删除">✕</button>`;
+      html += `</div>`;
+    }
+    html += `</div></div>`;
+  }
+  listEl.innerHTML = html;
+}
+
+/* 分组折叠也用事件委托 */
+listEl.addEventListener('click', e => {
+  const head = e.target.closest('.group-head');
+  if (!head) return;
+  head.parentNode.classList.toggle('open');
+});
+
+/* ============ 考试模式 ============ */
+const scopeSelect = $('#scopeSelect');
+const rangeFields = $('#rangeFields');
+const bucketFields = $('#bucketFields');
+const randomFields = $('#randomFields');
+const bucketPeriod = $('#bucketPeriod');
+const bucketKeySelect = $('#bucketKeySelect');
+const startDate = $('#startDate');
+const endDate = $('#endDate');
+const randomN = $('#randomN');
+const examSetup = $('#examSetup');
+const examArea = $('#examArea');
+
+scopeSelect.onchange = () => {
+  const v = scopeSelect.value;
+  rangeFields.hidden = v !== 'range';
+  bucketFields.hidden = v !== 'bucket';
+  randomFields.hidden = v !== 'random';
+  if (v === 'bucket') refreshBuckets();
+};
+bucketPeriod.onchange = () => refreshBuckets();
+
+async function refreshBuckets(){
+  if (bucketFields.hidden) return;
+  const all = await dbGetAll();
+  const period = bucketPeriod.value;
+  const keys = Array.from(new Set(all.map(w => groupKey(w.created_at, period)))).sort().reverse();
+  bucketKeySelect.innerHTML = keys.length
+    ? keys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')
+    : `<option value="">（该周期下暂无单词）</option>`;
+}
+
+let examQuestions = [];
+let examIndex = 0;
+let examCorrect = 0;
+let wrongQuestions = [];
+
+$('#startExamBtn').onclick = async () => {
+  const all = await dbGetAll();
+  if (all.length === 0){ showConfirm('词库为空，先去添加单词吧', () => {}); return; }
+
+  const scope = scopeSelect.value;
+  let words = all;
+
+  if (scope === 'range'){
+    const s = startDate.value, e = endDate.value;
+    if (!s || !e){ alert('请选择起止日期'); return; }
+    words = all.filter(w => {
+      const d = localDateStr(w.created_at);
+      return d >= s && d <= e;
+    });
+  } else if (scope === 'bucket'){
+    const period = bucketPeriod.value;
+    const key = bucketKeySelect.value;
+    if (!key){ alert('请选择分组'); return; }
+    words = all.filter(w => groupKey(w.created_at, period) === key);
+  }
+
+  if (words.length === 0){ alert('该范围内没有单词'); return; }
+
+  if (scope === 'random'){
+    const n = Math.max(1, parseInt(randomN.value, 10) || 20);
+    words = shuffle(words).slice(0, n);
+  } else {
+    words = shuffle(words);
+  }
+
+  const uniquePool = Array.from(new Set(
+    all.filter(w => w.meaning).map(w => formatMeaning(w.pos, w.meaning))
+  ));
+
+  examQuestions = words.map(w => {
+    const correctText = formatMeaning(w.pos, w.meaning);
+    const distractors = shuffle(uniquePool.filter(t => t !== correctText)).slice(0, 3);
+    let options = [correctText, ...distractors];
+    while (options.length < 4) options.push('（词库释义不足）');
+    options = shuffle(options);
+    return {
+      word: w.word,
+      phonetic: w.phonetic || '',
+      options,
+      answerIndex: options.indexOf(correctText),
+      meaning: correctText
+    };
+  });
+
+  examIndex = 0;
+  examCorrect = 0;
+  wrongQuestions = [];
+  examSetup.hidden = true;
+  examArea.hidden = false;
+  renderQuestion();
+};
+
+function renderQuestion(){
+  if (examIndex >= examQuestions.length){ renderExamEnd(); return; }
+  const q = examQuestions[examIndex];
+
+  examArea.innerHTML = `
+    <div class="exam-progress">第 ${examIndex + 1} / ${examQuestions.length} 题　已答对 ${examCorrect}</div>
+    <div class="exam-word">${escapeHtml(q.word)}</div>
+    <div class="exam-phonetic">${escapeHtml(q.phonetic)}</div>
+    <div id="examOptions"></div>
+    <div id="examFeedback"></div>
+  `;
+
+  const optsEl = document.getElementById('examOptions');
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.type = 'button';
+    btn.textContent = opt;
+    btn.onclick = () => answerQuestion(i);
+    optsEl.appendChild(btn);
+  });
+}
+
+function answerQuestion(choice){
+  const q = examQuestions[examIndex];
+  const opts = document.querySelectorAll('#examOptions .option-btn');
+  opts.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.answerIndex) b.classList.add('correct');
+    else if (i === choice) b.classList.add('wrong');
+  });
+
+  const correct = choice === q.answerIndex;
+  if (correct) examCorrect++;
+  else wrongQuestions.push(q);
+
+  const fb = document.getElementById('examFeedback');
+  fb.innerHTML = `<div class="${correct ? 'ok' : 'err'}">${correct ? '✓ 回答正确' : '✗ 回答错误，正确答案已标出'}</div>`;
+
+  const next = document.createElement('button');
+  next.className = 'primary';
+  next.textContent = examIndex === examQuestions.length - 1 ? '查看结果' : '下一题';
+  next.onclick = () => { examIndex++; renderQuestion(); };
+  fb.appendChild(next);
+}
+
+function renderExamEnd(){
+  const total = examQuestions.length;
+  const rate = total ? Math.round(examCorrect / total * 100) : 0;
+
+  examArea.innerHTML = `
+    <div class="exam-end">
+      <h3>考试结束</h3>
+      <p>正确 ${examCorrect} / ${total}（${rate}%）</p>
+      ${wrongQuestions.length ? `<button class="primary" id="retryWrongBtn">只考错题（${wrongQuestions.length} 题）</button>` : ''}
+      <button class="secondary" id="backToSetupBtn">返回考试设置</button>
+    </div>
+  `;
+
+  const rw = document.getElementById('retryWrongBtn');
+  if (rw){
+    rw.onclick = () => {
+      examQuestions = shuffle(wrongQuestions);
+      examIndex = 0;
+      examCorrect = 0;
+      wrongQuestions = [];
+      renderQuestion();
+    };
+  }
+  document.getElementById('backToSetupBtn').onclick = () => {
+    examArea.hidden = true;
+    examSetup.hidden = false;
+  };
+}
+
+/* ============ 设置面板 ============ */
+const overlay = $('#settingsOverlay');
+const apiKeyInput = $('#apiKeyInput');
+const baseUrlInput = $('#baseUrlInput');
+const modelInput = $('#modelInput');
+const apiKeyHint = $('#apiKeyHint');
+
+function openSettings(){
+  const s = getSettings();
+  apiKeyInput.value = s.apiKey || '';
+  baseUrlInput.value = s.baseUrl || 'https://api.deepseek.com';
+  modelInput.value = s.model || 'deepseek-chat';
+  updateKeyHint();
+  overlay.hidden = false;
+}
+function updateKeyHint(){
+  const v = apiKeyInput.value.trim();
+  apiKeyHint.textContent = v ? `已填写，末 4 位：${v.slice(-4)}` : '尚未填写 API Key';
+}
+apiKeyInput.addEventListener('input', updateKeyHint);
+
+$('#openSettings').onclick = openSettings;
+$('#closeSettingsBtn').onclick = () => { overlay.hidden = true; };
+overlay.addEventListener('click', e => { if (e.target === overlay) overlay.hidden = true; });
+
+$('#saveSettingsBtn').onclick = () => {
+  saveSettings({
+    apiKey: apiKeyInput.value.trim(),
+    baseUrl: baseUrlInput.value.trim() || 'https://api.deepseek.com',
+    model: modelInput.value.trim() || 'deepseek-chat'
+  });
+  overlay.hidden = true;
+  showMsg('设置已保存', 'ok');
+};
+
+/* ============ 导出 / 导入 ============ */
+$('#exportBtn').onclick = async () => {
+  const all = await dbGetAll();
+  if (all.length === 0){ alert('词库为空'); return; }
+  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vocab-backup-${localDateStr(new Date().toISOString())}.json`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+};
+
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  let arr;
+  try {
+    const text = await file.text();
+    arr = JSON.parse(text);
+  } catch {
+    alert('JSON 解析失败，请检查文件格式');
+    e.target.value = '';
+    return;
+  }
+  if (!Array.isArray(arr)){ alert('文件格式错误：应为数组'); e.target.value = ''; return; }
+
+  const all = await dbGetAll();
+  const wordMap = new Map();
+  for (const w of all) wordMap.set(w.word.toLowerCase(), w);
+
+  let added = 0, skipped = 0;
+  for (const item of arr){
+    if (!item || !item.word){ skipped++; continue; }
+    const key = String(item.word).toLowerCase();
+    if (wordMap.has(key)){ skipped++; continue; }
+    try {
+      await dbAdd({
+        word: String(item.word),
+        phonetic: String(item.phonetic || ''),
+        pos: String(item.pos || ''),
+        meaning: String(item.meaning || ''),
+        source_word: item.source_word || null,
+        created_at: item.created_at || new Date().toISOString()
+      });
+      wordMap.set(key, { word: item.word });
+      added++;
+    } catch { skipped++; }
+  }
+  alert(`导入完成：新增 ${added} 个，跳过 ${skipped} 个`);
+  e.target.value = '';
+  refreshList();
+};
+
+/* ============ 启动 ============ */
+(async function init(){
+  try { await openDB(); }
+  catch (e) {
+    alert('无法打开本地数据库（可能处于无痕模式）。' + e.message);
+  }
+  refreshList();
+  if (!getSettings().apiKey){
+    setTimeout(() => {
+      showMsg('提示：首次使用请点右上角 ⚙️ 填写 API Key', 'warn');
+    }, 300);
+  }
+})();
+</script>
+</body>
+</html>
