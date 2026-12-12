@@ -46,13 +46,14 @@ section[data-tab].active{display:block}
 
 .field{margin-bottom:12px}
 label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
-input[type=text],input[type=password],input[type=number],input[type=date],select{
+input[type=text],input[type=password],input[type=number],input[type=date],select,textarea{
   width:100%; padding:12px 14px; font-size:16px; border-radius:12px;
   border:1px solid var(--border); background:var(--card); color:var(--text);
   outline:none; -webkit-appearance:none; appearance:none;
 }
+textarea{font-family:monospace; font-size:13px; resize:vertical;}
 select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round'/></svg>"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px;}
-input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 button.primary{
   width:100%; padding:14px; font-size:16px; font-weight:600; border:none;
   border-radius:12px; background:var(--accent); color:var(--accent-text); cursor:pointer;
@@ -201,44 +202,25 @@ button.secondary{
           <option value="random">随机 N 题</option>
         </select>
       </div>
-
       <div id="rangeFields" hidden>
-        <div class="field">
-          <label>开始日期</label>
-          <input type="date" id="startDate">
-        </div>
-        <div class="field">
-          <label>结束日期</label>
-          <input type="date" id="endDate">
-        </div>
+        <div class="field"><label>开始日期</label><input type="date" id="startDate"></div>
+        <div class="field"><label>结束日期</label><input type="date" id="endDate"></div>
       </div>
-
       <div id="bucketFields" hidden>
         <div class="field">
           <label>周期</label>
           <select id="bucketPeriod">
-            <option value="day">按天</option>
-            <option value="week">按周</option>
-            <option value="month">按月</option>
-            <option value="year">按年</option>
+            <option value="day">按天</option><option value="week">按周</option>
+            <option value="month">按月</option><option value="year">按年</option>
           </select>
         </div>
-        <div class="field">
-          <label>分组</label>
-          <select id="bucketKeySelect"></select>
-        </div>
+        <div class="field"><label>分组</label><select id="bucketKeySelect"></select></div>
       </div>
-
       <div id="randomFields" hidden>
-        <div class="field">
-          <label>题目数量</label>
-          <input type="number" id="randomN" value="20" min="1" step="1">
-        </div>
+        <div class="field"><label>题目数量</label><input type="number" id="randomN" value="20" min="1" step="1"></div>
       </div>
-
       <button class="primary" id="startExamBtn" style="margin-top:8px">开始考试</button>
     </div>
-
     <div id="examArea" hidden></div>
   </section>
 </main>
@@ -266,15 +248,37 @@ button.secondary{
       <label>模型名</label>
       <input type="text" id="modelInput" placeholder="deepseek-chat" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
-    <button class="primary" id="saveSettingsBtn">保存</button>
+    <button class="primary" id="saveSettingsBtn">保存设置</button>
 
-    <h3 style="margin-top:24px">数据备份</h3>
-    <button class="secondary" id="exportBtn">导出词库为 JSON</button>
-    <button class="secondary" id="importBtn">从 JSON 导入并合并</button>
+    <h3 style="margin-top:24px">数据备份与恢复</h3>
+    <button class="secondary" id="exportBtn">导出词库（文本复制）</button>
+    <button class="secondary" id="importBtn">粘贴 JSON 导入</button>
+    <button class="secondary" id="importFileBtn">从文件导入（不推荐 iOS）</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
-    <div class="hint" style="margin-top:10px">iOS 可能清理站点数据，请定期导出备份。</div>
-
+    
     <button class="secondary" id="closeSettingsBtn" style="margin-top:16px">关闭</button>
+  </div>
+</div>
+
+<!-- 导出文本弹层 -->
+<div class="overlay" id="exportOverlay" hidden>
+  <div class="modal">
+    <h3>复制备份数据</h3>
+    <p class="hint">iOS 无法直接下载文件，请点击下方按钮复制，然后粘贴到备忘录或微信文件传输助手中保存。</p>
+    <textarea id="exportText" rows="8" readonly style="margin-top:10px;"></textarea>
+    <button class="primary" id="copyExportBtn" style="margin-top:10px;">全选复制</button>
+    <button class="secondary" id="closeExportBtn">关闭</button>
+  </div>
+</div>
+
+<!-- 导入文本弹层 -->
+<div class="overlay" id="importOverlay" hidden>
+  <div class="modal">
+    <h3>粘贴导入</h3>
+    <p class="hint">将之前备份的 JSON 文本粘贴到下方，点击导入。</p>
+    <textarea id="importText" rows="8" placeholder='[{"word":"act",...}]' style="margin-top:10px;"></textarea>
+    <button class="primary" id="confirmImportTextBtn" style="margin-top:10px;">合并导入</button>
+    <button class="secondary" id="cancelImportBtn">取消</button>
   </div>
 </div>
 
@@ -326,15 +330,15 @@ function formatMeaning(pos, meaning){
   return pos + sep + meaning;
 }
 
-/* ============ 自定义确认框（替代 confirm，兼容 iOS 主屏幕模式） ============ */
+/* ============ 自定义确认框 ============ */
 function showConfirm(message, onOk){
   const ov = document.createElement('div');
   ov.className = 'overlay';
   ov.innerHTML = `
     <div class="modal">
-      <h3>确认删除</h3>
+      <h3>确认</h3>
       <p class="confirm-text"></p>
-      <button class="primary" id="cfmOk" style="background:var(--danger)">删除</button>
+      <button class="primary" id="cfmOk" style="background:var(--danger)">确认</button>
       <button class="secondary" id="cfmCancel">取消</button>
     </div>
   `;
@@ -475,12 +479,7 @@ async function callDeepSeek(inputWord, originExists){
     const word = String(obj.word || inputWord).trim();
     const meaning = String(obj.meaning || '');
     if (!meaning) throw new Error('AI 未返回原词释义，请重试');
-    origin = {
-      word,
-      phonetic: String(obj.phonetic || ''),
-      pos: String(obj.pos || ''),
-      meaning
-    };
+    origin = { word, phonetic: String(obj.phonetic || ''), pos: String(obj.pos || ''), meaning };
   }
 
   const rawList = Array.isArray(obj.derivatives) ? obj.derivatives : [];
@@ -496,12 +495,7 @@ async function callDeepSeek(inputWord, originExists){
     const meaning = String(d.meaning || '');
     if (!meaning) continue;
     seen.add(key);
-    derivatives.push({
-      word: w,
-      phonetic: String(d.phonetic || ''),
-      pos: String(d.pos || ''),
-      meaning
-    });
+    derivatives.push({ word: w, phonetic: String(d.phonetic || ''), pos: String(d.pos || ''), meaning });
   }
 
   return { origin, derivatives };
@@ -542,9 +536,7 @@ addBtn.onclick = async () => {
     const existingOrigin = wordMap.get(input.toLowerCase()) || null;
     const originWord = existingOrigin ? existingOrigin.word : input;
     const originKey = originWord.toLowerCase();
-    const hasDerivatives = all.some(w =>
-      w.source_word && w.source_word.toLowerCase() === originKey
-    );
+    const hasDerivatives = all.some(w => w.source_word && w.source_word.toLowerCase() === originKey);
 
     if (existingOrigin && hasDerivatives){
       showMsg(`「${originWord}」及其派生词已入库，未消耗 token。`, 'warn');
@@ -562,34 +554,18 @@ addBtn.onclick = async () => {
       if (wordMap.has(key)){
         skipped++;
       } else {
-        await dbAdd({
-          word: result.origin.word,
-          phonetic: result.origin.phonetic,
-          pos: result.origin.pos,
-          meaning: result.origin.meaning,
-          source_word: null,
-          created_at: now
-        });
+        await dbAdd({ ...result.origin, source_word: null, created_at: now });
         wordMap.set(key, { word: result.origin.word });
-        added++;
-        addedWords.push(result.origin.word + '（原词）');
+        added++; addedWords.push(result.origin.word + '（原词）');
       }
     }
 
     for (const d of result.derivatives){
       const key = d.word.toLowerCase();
       if (wordMap.has(key)){ skipped++; continue; }
-      await dbAdd({
-        word: d.word,
-        phonetic: d.phonetic,
-        pos: d.pos,
-        meaning: d.meaning,
-        source_word: originWord,
-        created_at: now
-      });
+      await dbAdd({ ...d, source_word: originWord, created_at: now });
       wordMap.set(key, { word: d.word });
-      added++;
-      addedWords.push(d.word);
+      added++; addedWords.push(d.word);
     }
 
     if (added === 0){
@@ -620,14 +596,11 @@ async function requestDelete(id){
   const target = all.find(w => w.id === id);
   if (!target) return;
 
-  const children = all.filter(w =>
-    w.source_word && w.source_word.toLowerCase() === target.word.toLowerCase()
-  );
+  const children = all.filter(w => w.source_word && w.source_word.toLowerCase() === target.word.toLowerCase());
 
   let msg = `确定删除「${target.word}」？`;
   if (children.length){
-    msg += `\n\n该词名下有 ${children.length} 个派生词，将一并删除：\n`
-         + children.map(c => c.word).join('、');
+    msg += `\n\n该词名下有 ${children.length} 个派生词，将一并删除：\n` + children.map(c => c.word).join('、');
   }
 
   showConfirm(msg, async () => {
@@ -658,13 +631,16 @@ searchInput.addEventListener('input', () => refreshList());
 
 const listEl = $('#wordList');
 
-/* 事件委托：只绑一次，innerHTML 重绘不影响 */
 listEl.addEventListener('click', e => {
   const btn = e.target.closest('.del-btn');
-  if (!btn) return;
-  e.stopPropagation();
-  const id = Number(btn.dataset.id);
-  if (Number.isFinite(id)) requestDelete(id);
+  if (btn) {
+    e.stopPropagation();
+    const id = Number(btn.dataset.id);
+    if (Number.isFinite(id)) requestDelete(id);
+    return;
+  }
+  const head = e.target.closest('.group-head');
+  if (head) head.parentNode.classList.toggle('open');
 });
 
 async function refreshList(){
@@ -718,13 +694,6 @@ async function refreshList(){
   listEl.innerHTML = html;
 }
 
-/* 分组折叠也用事件委托 */
-listEl.addEventListener('click', e => {
-  const head = e.target.closest('.group-head');
-  if (!head) return;
-  head.parentNode.classList.toggle('open');
-});
-
 /* ============ 考试模式 ============ */
 const scopeSelect = $('#scopeSelect');
 const rangeFields = $('#rangeFields');
@@ -772,10 +741,7 @@ $('#startExamBtn').onclick = async () => {
   if (scope === 'range'){
     const s = startDate.value, e = endDate.value;
     if (!s || !e){ alert('请选择起止日期'); return; }
-    words = all.filter(w => {
-      const d = localDateStr(w.created_at);
-      return d >= s && d <= e;
-    });
+    words = all.filter(w => { const d = localDateStr(w.created_at); return d >= s && d <= e; });
   } else if (scope === 'bucket'){
     const period = bucketPeriod.value;
     const key = bucketKeySelect.value;
@@ -792,9 +758,7 @@ $('#startExamBtn').onclick = async () => {
     words = shuffle(words);
   }
 
-  const uniquePool = Array.from(new Set(
-    all.filter(w => w.meaning).map(w => formatMeaning(w.pos, w.meaning))
-  ));
+  const uniquePool = Array.from(new Set(all.filter(w => w.meaning).map(w => formatMeaning(w.pos, w.meaning))));
 
   examQuestions = words.map(w => {
     const correctText = formatMeaning(w.pos, w.meaning);
@@ -822,7 +786,6 @@ $('#startExamBtn').onclick = async () => {
 function renderQuestion(){
   if (examIndex >= examQuestions.length){ renderExamEnd(); return; }
   const q = examQuestions[examIndex];
-
   examArea.innerHTML = `
     <div class="exam-progress">第 ${examIndex + 1} / ${examQuestions.length} 题　已答对 ${examCorrect}</div>
     <div class="exam-word">${escapeHtml(q.word)}</div>
@@ -868,7 +831,6 @@ function answerQuestion(choice){
 function renderExamEnd(){
   const total = examQuestions.length;
   const rate = total ? Math.round(examCorrect / total * 100) : 0;
-
   examArea.innerHTML = `
     <div class="exam-end">
       <h3>考试结束</h3>
@@ -877,14 +839,11 @@ function renderExamEnd(){
       <button class="secondary" id="backToSetupBtn">返回考试设置</button>
     </div>
   `;
-
   const rw = document.getElementById('retryWrongBtn');
   if (rw){
     rw.onclick = () => {
       examQuestions = shuffle(wrongQuestions);
-      examIndex = 0;
-      examCorrect = 0;
-      wrongQuestions = [];
+      examIndex = 0; examCorrect = 0; wrongQuestions = [];
       renderQuestion();
     };
   }
@@ -930,59 +889,91 @@ $('#saveSettingsBtn').onclick = () => {
 };
 
 /* ============ 导出 / 导入 ============ */
+const exportOverlay = $('#exportOverlay');
+const exportText = $('#exportText');
+const importOverlay = $('#importOverlay');
+const importText = $('#importText');
+
+// 1. 文本导出
 $('#exportBtn').onclick = async () => {
   const all = await dbGetAll();
-  if (all.length === 0){ alert('词库为空'); return; }
-  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `vocab-backup-${localDateStr(new Date().toISOString())}.json`;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  if (all.length === 0){ showConfirm('词库为空，暂无数据导出', () => {}); return; }
+  const jsonStr = JSON.stringify(all, null, 2);
+  exportText.value = jsonStr;
+  exportOverlay.hidden = false;
 };
 
-$('#importBtn').onclick = () => $('#importFile').click();
+$('#copyExportBtn').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(exportText.value);
+    alert('已复制到剪贴板！请粘贴到备忘录或文件中保存。');
+  } catch {
+    exportText.select();
+    document.execCommand('copy');
+    alert('已复制！');
+  }
+};
+$('#closeExportBtn').onclick = () => exportOverlay.hidden = true;
+exportOverlay.addEventListener('click', e => { if (e.target === exportOverlay) exportOverlay.hidden = true; });
+
+// 2. 文本导入
+$('#importBtn').onclick = () => {
+  importText.value = '';
+  importOverlay.hidden = false;
+};
+$('#cancelImportBtn').onclick = () => importOverlay.hidden = true;
+importOverlay.addEventListener('click', e => { if (e.target === importOverlay) importOverlay.hidden = true; });
+
+$('#confirmImportTextBtn').onclick = async () => {
+  const text = importText.value.trim();
+  if (!text) { alert('粘贴内容不能为空'); return; }
+  try {
+    const arr = JSON.parse(text);
+    if (!Array.isArray(arr)) throw new Error('格式错误：根元素应为数组');
+    
+    const all = await dbGetAll();
+    const wordMap = new Map(all.map(w => [w.word.toLowerCase(), w]));
+    let added = 0, skipped = 0;
+
+    for (const item of arr){
+      if (!item || !item.word){ skipped++; continue; }
+      const key = String(item.word).toLowerCase();
+      if (wordMap.has(key)){ skipped++; continue; }
+      try {
+        await dbAdd({
+          word: String(item.word),
+          phonetic: String(item.phonetic || ''),
+          pos: String(item.pos || ''),
+          meaning: String(item.meaning || ''),
+          source_word: item.source_word || null,
+          created_at: item.created_at || new Date().toISOString()
+        });
+        wordMap.set(key, { word: item.word });
+        added++;
+      } catch { skipped++; }
+    }
+    alert(`导入完成：新增 ${added} 个，跳过 ${skipped} 个重复或无效数据。`);
+    importOverlay.hidden = true;
+    refreshList();
+  } catch (e) {
+    alert('解析失败，请确保粘贴的是完整的 JSON 文本。\n错误信息：' + e.message);
+  }
+};
+
+// 3. 文件导入（保留给 PC 端）
+$('#importFileBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
-  let arr;
   try {
     const text = await file.text();
-    arr = JSON.parse(text);
+    importText.value = text;
+    importOverlay.hidden = false;
+    $('#confirmImportTextBtn').click();
   } catch {
-    alert('JSON 解析失败，请检查文件格式');
-    e.target.value = '';
-    return;
+    alert('读取文件失败');
   }
-  if (!Array.isArray(arr)){ alert('文件格式错误：应为数组'); e.target.value = ''; return; }
-
-  const all = await dbGetAll();
-  const wordMap = new Map();
-  for (const w of all) wordMap.set(w.word.toLowerCase(), w);
-
-  let added = 0, skipped = 0;
-  for (const item of arr){
-    if (!item || !item.word){ skipped++; continue; }
-    const key = String(item.word).toLowerCase();
-    if (wordMap.has(key)){ skipped++; continue; }
-    try {
-      await dbAdd({
-        word: String(item.word),
-        phonetic: String(item.phonetic || ''),
-        pos: String(item.pos || ''),
-        meaning: String(item.meaning || ''),
-        source_word: item.source_word || null,
-        created_at: item.created_at || new Date().toISOString()
-      });
-      wordMap.set(key, { word: item.word });
-      added++;
-    } catch { skipped++; }
-  }
-  alert(`导入完成：新增 ${added} 个，跳过 ${skipped} 个`);
   e.target.value = '';
-  refreshList();
 };
 
 /* ============ 启动 ============ */
